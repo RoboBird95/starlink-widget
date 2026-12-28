@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+
+# 1. Load the desktop toolboxes
+import json
+import subprocess
+import gi
+import threading
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("AyatanaAppIndicator3", "0.1")
+from gi.repository import Gtk, GLib, AyatanaAppIndicator3 as TopBar
+def get_stats():
+    result = subprocess.run(["starlink", "--json"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    return json.loads(result.stdout)
+
+# 2. Make the top bar item
+item = TopBar.Indicator.new(
+    "starlink-widget",
+    "network-wireless-symbolic",
+    TopBar.IndicatorCategory.SYSTEM_SERVICES,
+)
+item.set_status(TopBar.IndicatorStatus.ACTIVE)
+item.set_label("Starlink Status", "")
+
+# The card
+card = Gtk.Window(title="Starlink")
+card.set_default_size(320, 160)
+card.connect("delete-event", lambda window, event: window.hide_on_delete())
+
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=16)
+card.add(box)
+
+status = Gtk.Label(xalign=0)
+box.pack_start(status, False, False, 0)
+
+row = Gtk.Box(spacing=24)
+box.pack_start(row, False, False, 0)
+
+def add_stat():
+    print("get_stats:", threading.current_thread().name, flush=True)
+    label = Gtk.Label(xalign=0)
+    row.pack_start(label, True, True, 0)
+    return label
+
+down_label = add_stat()
+up_label = add_stat()
+latency_label = add_stat()
+uptime_label = add_stat()
+
+def big(name, value, unit):
+    return f"<small>{name}</small>\n<span size='xx-large'>{value}</span> <small>{unit}</small>"
+
+# 3. Give it a menu with a Quit button
+menu = Gtk.Menu()
+open_button = Gtk.MenuItem(label="Show details")
+open_button.connect("activate", lambda button: card.show_all())
+menu.append(open_button)
+quit_button = Gtk.MenuItem(label="Quit")
+quit_button.connect("activate", Gtk.main_quit)
+menu.append(quit_button)
+menu.show_all()
+item.set_menu(menu)
+
+# 4. Keep running
+def show(stats):
+    print("show:", threading.current_thread().name, flush=True)
+    if stats is None:
+        item.set_label("Offline", "")
+        status.set_markup("<b>STARLINK</b>\n<span color='#f87171'>●</span> Offline")
+        row.set_opacity(0.3)
+    else:
+        item.set_label(f"↓ {stats['download']}  ↑ {stats['upload']}  {stats['latency']} ms", "")
+        status.set_markup("<b>STARLINK</b>\n<span color='#4ade80'>●</span> Online")
+        row.set_opacity(1)
+        down_label.set_markup(big("Download", stats['download'], "Mb/s"))
+        up_label.set_markup(big("Upload", stats['upload'], "Mb/s"))
+        latency_label.set_markup(big("Latency", stats['latency'], "ms"))
+        uptime_label.set_markup(big("Uptime", stats['uptime'], "Days"))
+    return False
+
+def fetch():
+    stats = get_stats()
+    GLib.idle_add(show, stats)
+
+def update():
+    threading.Thread(target=fetch, daemon=True).start()
+    return True
+
+update()
+GLib.timeout_add_seconds(5, update)
+Gtk.main()

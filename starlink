@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# starlink: quick look at the dish
+
+if ! json=$(grpcurl -plaintext -emit-defaults -max-time 5 -d '{"get_status":{}}' 192.168.100.1:9200 SpaceX.API.Device.Device/Handle 2>/dev/null); then
+  echo "Starlink: can't reach the dish"
+  exit 1
+fi
+
+if [ "$1" = "--json" ]; then
+  jq '{
+    latency: (.dishGetStatus.popPingLatencyMs | round),
+    download: (.dishGetStatus.downlinkThroughputBps / 100000 | round / 10),
+    upload : (.dishGetStatus.uplinkThroughputBps / 100000 | round / 10),
+    uptime : (.dishGetStatus.deviceState.uptimeS | tonumber /8640 | round / 10),
+
+  }' <<< "$json"
+  exit 0
+fi
+
+
+#if [ "$2" = "--json" ]; then
+#jq '{.dishGetStatus.uplinkThroughputBps / 100000 | round / 10' <<< "$json")
+#echo "Upload:   $up Mb/s"
+
+#uptime=$(jq '.dishGetStatus.deviceState.uptimeS | tonumber / 8640 | round / 10' <<< "$json")
+#echo "uptime: $uptime Days"
+
+#latency=$(jq '.dishGetStatus.popPingLatencyMs | round' <<< "$json")
+#down=$(jq '.dishGetStatus.downlinkThroughputBps / 100000 | round / 10' <<< "$json")
+
+#echo "Latency:  $latency ms"
+#echo "Download: $down Mb/s"
