@@ -15,6 +15,12 @@ def get_stats():
         return None
     return json.loads(result.stdout)
 
+def get_history():
+    result = subprocess.run(["starlink", "--history"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return []
+    return json.loads(result.stdout)
+
 # 2. Make the top bar item
 item = TopBar.Indicator.new(
     "starlink-widget",
@@ -76,6 +82,31 @@ up_label = add_stat()
 latency_label = add_stat()
 uptime_label = add_stat()
 
+history = []
+
+graph = Gtk.DrawingArea()
+graph.set_size_request(-1, 70)
+box.pack_start(graph, True, True, 0)
+
+def draw_graph(area, cr):
+    if len(history) < 2:
+        return
+    width = area.get_allocated_width()
+    height = area.get_allocated_height()
+    step = width / (len(history) - 1)
+    peak = max(max(history), 1)
+    cr.set_source_rgb(0.77, 0.71, 0.99)
+    cr.set_line_width(2)
+    x = 0
+    for value in history:
+        y = height - 2 - (height - 4) * value / peak
+        cr.line_to(x, y)
+        x = x + step
+    cr.stroke()
+
+graph.connect("draw", draw_graph)
+
+
 def big(name, value, unit):
     return (
         f"<span color='#9ca3af' size='small'>{name}</span>\n"
@@ -95,7 +126,7 @@ menu.show_all()
 item.set_menu(menu)
 
 # 4. Keep running
-def show(stats):
+def show(stats, points):
     print("show:", threading.current_thread().name, flush=True)
     if stats is None:
         item.set_label("Offline", "")
@@ -109,11 +140,14 @@ def show(stats):
         up_label.set_markup(big("Upload", stats['upload'], "Mb/s"))
         latency_label.set_markup(big("Latency", stats['latency'], "ms"))
         uptime_label.set_markup(big("Uptime", stats['uptime'], "Days"))
+        history[:] = points
+        graph.queue_draw()
     return False
 
 def fetch():
     stats = get_stats()
-    GLib.idle_add(show, stats)
+    points = get_history()
+    GLib.idle_add(show, stats, points)
 
 def update():
     threading.Thread(target=fetch, daemon=True).start()

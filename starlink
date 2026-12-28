@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # starlink: quick look at the dish
 
+if [ "$1" = "--history" ]; then
+  set -o pipefail
+  grpcurl -plaintext -max-time 5 -d '{"get_history":{}}' 192.168.100.1:9200 SpaceX.API.Device.Device/Handle 2>/dev/null |
+    jq -c '.dishGetHistory
+      | (.downlinkThroughputBps | length) as $n
+      | ((.current | tonumber) % $n) as $i
+      | .downlinkThroughputBps[$i:] + .downlinkThroughputBps[:$i]
+      | map(. / 1000000)'
+  exit
+fi
+
 if ! json=$(grpcurl -plaintext -emit-defaults -max-time 5 -d '{"get_status":{}}' 192.168.100.1:9200 SpaceX.API.Device.Device/Handle 2>/dev/null); then
   echo "Starlink: can't reach the dish"
   exit 1
