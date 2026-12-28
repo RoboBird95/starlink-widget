@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Starlink
+Comment=Live stats from the dish
+Exec=systemctl --user start starlink-widget
+Icon=starlink-widget
+StartupWMClass=starlink-widget
+Categories=Network;
