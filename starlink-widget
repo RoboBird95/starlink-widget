@@ -8,7 +8,7 @@ import threading
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("AyatanaAppIndicator3", "0.1")
-from gi.repository import Gtk, GLib, AyatanaAppIndicator3 as TopBar
+from gi.repository import Gtk, Gdk, GLib, AyatanaAppIndicator3 as TopBar
 def get_stats():
     result = subprocess.run(["starlink", "--json"], capture_output=True, text=True)
     if result.returncode != 0:
@@ -28,6 +28,33 @@ item.set_label("Starlink Status", "")
 card = Gtk.Window(title="Starlink")
 card.set_default_size(320, 160)
 card.connect("delete-event", lambda window, event: window.hide_on_delete())
+card.get_style_context().add_class("card")
+card.set_visual(card.get_screen().get_rgba_visual())
+
+header = Gtk.HeaderBar(show_close_button=True)
+header.set_custom_title(Gtk.Label())
+card.set_titlebar(header)
+
+css = Gtk.CssProvider()
+css.load_from_data(b""".card {
+    background: rgba(20, 24, 32, 0.4);
+    color: #c4b5fd;
+    border-radius: 0 0 18px 18px;
+}
+.card headerbar {
+    background-color: rgba(20, 24, 32, 0.2);
+    background-image: linear-gradient(to bottom, rgba(255,255,255,0.20), rgba(255,255,255,0));
+    border: none;
+    border-radius: 18px 18px 0 0;
+    box-shadow: inset 0 1px rgba(255,255,255,0.6);
+}
+.card decoration {
+    border-radius: 18px;
+}
+""")
+Gtk.StyleContext.add_provider_for_screen(
+    Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+)
 
 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=16)
 card.add(box)
@@ -50,7 +77,11 @@ latency_label = add_stat()
 uptime_label = add_stat()
 
 def big(name, value, unit):
-    return f"<small>{name}</small>\n<span size='xx-large'>{value}</span> <small>{unit}</small>"
+    return (
+        f"<span color='#9ca3af' size='small'>{name}</span>\n"
+        f"<span size='xx-large' weight='bold'>{value}</span> "
+        f"<span color='#9ca3af' size='small'>{unit}</span>"
+    )
 
 # 3. Give it a menu with a Quit button
 menu = Gtk.Menu()
