@@ -4,9 +4,7 @@ A Starlink status widget for the Ubuntu desktop. It keeps live speeds and latenc
 
 It talks directly to the dish over your local network. There is no account, login, or API key, and it doesn't send your data anywhere.
 
-<!-- Add a screenshot at docs/screenshot.png, then uncomment the next line:
 ![Starlink Widget top bar readout and details card](docs/screenshot.png)
--->
 
 ## What it shows
 
