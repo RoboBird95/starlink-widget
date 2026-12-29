@@ -28,16 +28,9 @@ if [ "$1" = "--json" ]; then
   exit 0
 fi
 
-
-#if [ "$2" = "--json" ]; then
-#jq '{.dishGetStatus.uplinkThroughputBps / 100000 | round / 10' <<< "$json")
-#echo "Upload:   $up Mb/s"
-
-#uptime=$(jq '.dishGetStatus.deviceState.uptimeS | tonumber / 8640 | round / 10' <<< "$json")
-#echo "uptime: $uptime Days"
-
-#latency=$(jq '.dishGetStatus.popPingLatencyMs | round' <<< "$json")
-#down=$(jq '.dishGetStatus.downlinkThroughputBps / 100000 | round / 10' <<< "$json")
-
-#echo "Latency:  $latency ms"
-#echo "Download: $down Mb/s"
+# No option given: print a readable summary
+jq -r '.dishGetStatus |
+  "Download: \(.downlinkThroughputBps / 100000 | round / 10) Mb/s",
+  "Upload:   \(.uplinkThroughputBps / 100000 | round / 10) Mb/s",
+  "Latency:  \(.popPingLatencyMs | round) ms",
+  "Uptime:   \(.deviceState.uptimeS | tonumber / 8640 | round / 10) days"' <<< "$json"
