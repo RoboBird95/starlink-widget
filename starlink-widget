@@ -74,7 +74,6 @@ row = Gtk.Box(spacing=24)
 box.pack_start(row, False, False, 0)
 
 def add_stat():
-    print("get_stats:", threading.current_thread().name, flush=True)
     label = Gtk.Label(xalign=0)
     row.pack_start(label, True, True, 0)
     return label
@@ -130,7 +129,6 @@ item.set_menu(menu)
 
 # 4. Keep running
 def show(stats, points):
-    print("show:", threading.current_thread().name, flush=True)
     if stats is None:
         item.set_label("Offline", "")
         status.set_markup("<b>STARLINK</b>\n<span color='#f87171'>●</span> Offline")
