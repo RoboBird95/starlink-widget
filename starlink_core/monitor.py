@@ -4,13 +4,14 @@ Try it from the repo folder:  python3 -m starlink_core.monitor
 """
 
 import random
+import sys
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from starlink_core.dish import Connection, DishStatus, read_status
-from starlink_core.sites import Site, load_sites
+from starlink_core.sites import Site, SitesFileError, load_sites
 
 SIMULATED = "simulated"  # use this as a site's address to get a pretend dish
 LOG_LENGTH = 180  # 15 minutes of readings, at one every 5 seconds
@@ -71,7 +72,12 @@ def simulated_status() -> DishStatus:
 
 
 def main() -> None:
-    logs = [SiteLog(site) for site in load_sites()]
+    try:
+        sites = load_sites()
+    except SitesFileError as error:
+        sys.exit(f"There's a mistake in your site list.\n{error}")
+
+    logs = [SiteLog(site) for site in sites]
     check_all(logs)
     for log in logs:
         status = log.latest

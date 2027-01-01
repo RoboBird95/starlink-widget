@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from starlink_core.dish import DEFAULT_ADDRESS
-from starlink_core.sites import Site, load_sites
+from starlink_core.sites import Site, SitesFileError, load_sites
 
 
 class LoadSites(unittest.TestCase):
@@ -24,9 +24,20 @@ class LoadSites(unittest.TestCase):
             [Site("Home", DEFAULT_ADDRESS), Site("Cabin", "10.0.0.5:9200", "abc")],
         )
 
-    def test_mistakes_name_the_file(self):
-        for text in ("not json", '[{"address": "no name"}]', '[{"name": "A", "typo": 1}]'):
+    def test_mistakes_say_what_to_fix(self):
+        mistakes = {
+            '[\n{"name": "Home",}\n]': "line 2",
+            "[]": "at least one site",
+            '{"name": "Home"}': "needs a list",
+            '["Home"]': "should look like",
+            '[{"name": "Home"}, {"address": "10.0.0.5:9200"}]': "site 2: it needs a name",
+            '[{"name": "Home", "adress": "x"}]': '"adress" isn\'t a setting',
+            '[{"name": 5}]': "text in quotes",
+        }
+        for text, hint in mistakes.items():
             with self.subTest(text):
                 self.path.write_text(text)
-                with self.assertRaisesRegex(ValueError, "sites.json"):
+                with self.assertRaises(SitesFileError) as caught:
                     load_sites(self.path)
+                self.assertIn(hint, str(caught.exception))
+                self.assertIn("sites.json", str(caught.exception))

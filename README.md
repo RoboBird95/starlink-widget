@@ -73,6 +73,22 @@ systemctl --user daemon-reload
 systemctl --user enable --now starlink-widget
 ```
 
+## Updating
+
+Pulling new code doesn't change the installed widget, so copy the files again. From your `starlink-widget` folder:
+
+```bash
+git switch main
+git pull
+```
+
+Then repeat the `install` lines from step 4, and restart the widget:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user restart starlink-widget
+```
+
 ## Using it
 
 Click the top bar item and choose **Show details** to open the card. Closing the card leaves the widget running.
@@ -85,12 +101,13 @@ The `starlink` command, which the widget uses for its graph, also works by itsel
 
 | Command | Output |
 | --- | --- |
-| `starlink` | Current stats as readable text |
-| `starlink --json` | Current latency, download, upload, and uptime as JSON |
+| `starlink` | Connection status and current stats as readable text |
+| `starlink --json` | The same as JSON: connection, reason, latency, download, upload, and uptime. Unknown values are `null` |
 | `starlink --history` | Download throughput samples for the last 15 minutes, in Mb/s, oldest first |
 
 ```console
 $ starlink
+Online
 Download: 84.2 Mb/s
 Upload:   11.9 Mb/s
 Latency:  28 ms
@@ -103,7 +120,7 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 
 | File | Job |
 | --- | --- |
-| `starlink` | Bash script that queries the dish with `grpcurl` and trims the reply with `jq` |
+| `starlink` | Command for the terminal. It gets the status from `starlink_core`, and the graph history with `grpcurl` and `jq` |
 | `starlink-widget` | Python/GTK app that refreshes every 5 seconds and draws the top bar item and card. It gets the status from `starlink_core` and the graph from `starlink --history` |
 | `starlink_core/` | Python module that reads the dish's status with `grpcurl` and works out which connection state it's in |
 | `starlink_core/sites.py`, `starlink_core/monitor.py` | Groundwork for watching several dishes: the list of sites, and a log of readings for each. The widget doesn't use these yet |

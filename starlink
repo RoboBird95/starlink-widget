@@ -12,25 +12,6 @@ if [ "$1" = "--history" ]; then
   exit
 fi
 
-if ! json=$(grpcurl -plaintext -emit-defaults -max-time 5 -d '{"get_status":{}}' 192.168.100.1:9200 SpaceX.API.Device.Device/Handle 2>/dev/null); then
-  echo "Starlink: can't reach the dish"
-  exit 1
-fi
-
-if [ "$1" = "--json" ]; then
-  jq '{
-    latency: (.dishGetStatus.popPingLatencyMs | round),
-    download: (.dishGetStatus.downlinkThroughputBps / 100000 | round / 10),
-    upload : (.dishGetStatus.uplinkThroughputBps / 100000 | round / 10),
-    uptime : (.dishGetStatus.deviceState.uptimeS | tonumber /8640 | round / 10),
-
-  }' <<< "$json"
-  exit 0
-fi
-
-# No option given: print a readable summary
-jq -r '.dishGetStatus |
-  "Download: \(.downlinkThroughputBps / 100000 | round / 10) Mb/s",
-  "Upload:   \(.uplinkThroughputBps / 100000 | round / 10) Mb/s",
-  "Latency:  \(.popPingLatencyMs | round) ms",
-  "Uptime:   \(.deviceState.uptimeS | tonumber / 8640 | round / 10) days"' <<< "$json"
+# Everything else comes from the same code the widget uses, so they always agree
+folder=$(dirname "$(readlink -f "$0")")
+exec python3 "$folder/starlink_core/dish.py" "$@"

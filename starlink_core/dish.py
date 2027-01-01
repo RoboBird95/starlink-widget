@@ -3,6 +3,7 @@
 Try it from the repo folder:  python3 -m starlink_core.dish
 """
 
+import argparse
 import json
 import subprocess
 import sys
@@ -84,17 +85,45 @@ def readable(code: str | int) -> str:
     return str(code).replace("_", " ").lower()
 
 
-def main() -> None:
-    address = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_ADDRESS
-    status = read_status(address)
-    print(status.connection.value + (f" ({status.reason})" if status.reason else ""))
+def as_json(status: DishStatus) -> str:
+    """The status as JSON, for other programs. Values we don't know are null."""
+    def rounded(value, digits=None):
+        return None if value is None else round(value, digits)
+
+    return json.dumps({
+        "connection": status.connection.name.lower(),
+        "reason": status.reason,
+        "latency": rounded(status.latency_ms),
+        "download": rounded(status.download_mbps, 1),
+        "upload": rounded(status.upload_mbps, 1),
+        "uptime": None if status.uptime_s is None else round(status.uptime_s / 86400, 1),
+    }, indent=2)
+
+
+def as_text(status: DishStatus) -> str:
+    """The status as a short summary for people."""
+    lines = [status.connection.value + (f" ({status.reason})" if status.reason else "")]
     if status.connection is not Connection.UNREACHABLE:
         latency = "unknown" if status.latency_ms is None else f"{status.latency_ms:.0f} ms"
-        print(f"Download: {status.download_mbps:.1f} Mb/s")
-        print(f"Upload:   {status.upload_mbps:.1f} Mb/s")
-        print(f"Latency:  {latency}")
-        print(f"Uptime:   {status.uptime_s / 86400:.1f} days")
+        lines += [
+            f"Download: {status.download_mbps:.1f} Mb/s",
+            f"Upload:   {status.upload_mbps:.1f} Mb/s",
+            f"Latency:  {latency}",
+            f"Uptime:   {status.uptime_s / 86400:.1f} days",
+        ]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="starlink", description="Quick look at the dish.")
+    parser.add_argument("address", nargs="?", default=DEFAULT_ADDRESS, help="default: %(default)s")
+    parser.add_argument("--json", action="store_true", help="print JSON for other programs")
+    options = parser.parse_args()
+
+    status = read_status(options.address)
+    print(as_json(status) if options.json else as_text(status))
+    return 1 if status.connection is Connection.UNREACHABLE else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
