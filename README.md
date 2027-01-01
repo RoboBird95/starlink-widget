@@ -117,6 +117,7 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 **It says "Can't reach dish".** The widget couldn't get a usable answer from the dish. Open the card to see the reason:
 
 - `grpcurl isn't installed`: install it with step 2. If you already have, make sure it's in one of the folders on the `PATH` line of `starlink-widget.service`.
+- `couldn't run grpcurl`: it's installed but won't start. Check that the file is executable, or reinstall it with step 2.
 - `no answer from the dish` or `the dish took too long to answer`: run the command from step 3. If that fails too, your computer can't reach `192.168.100.1`. Check that you're on your Starlink network and not routing through a VPN. If you use your own router, it may need a static route to that address.
 - `the dish sent an unexpected reply`: a firmware update may have changed the dish's local interface. Please open an issue.
 

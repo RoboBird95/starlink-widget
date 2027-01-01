@@ -40,6 +40,8 @@ def read_status(address: str = DEFAULT_ADDRESS) -> DishStatus:
         result = subprocess.run(command, capture_output=True, text=True, timeout=10)
     except FileNotFoundError:
         return DishStatus(Connection.UNREACHABLE, "grpcurl isn't installed")
+    except OSError:
+        return DishStatus(Connection.UNREACHABLE, "couldn't run grpcurl")
     except subprocess.TimeoutExpired:
         return DishStatus(Connection.UNREACHABLE, "the dish took too long to answer")
     if result.returncode != 0:
@@ -47,7 +49,7 @@ def read_status(address: str = DEFAULT_ADDRESS) -> DishStatus:
 
     try:
         return parse_status(json.loads(result.stdout)["dishGetStatus"])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         return DishStatus(Connection.UNREACHABLE, "the dish sent an unexpected reply")
 
 
