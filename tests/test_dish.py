@@ -48,6 +48,12 @@ class ParseStatus(unittest.TestCase):
         self.assertEqual(status.connection, Connection.NO_INTERNET)
         self.assertEqual(status.reason, "service disabled: no active account")
 
+    def test_missing_dish_id_is_left_empty(self):
+        # grpcurl writes null for a section the dish didn't send
+        status = parse_status(reply(deviceInfo=None))
+        self.assertEqual(status.connection, Connection.ONLINE)
+        self.assertEqual(status.dish_id, "")
+
 
 class ReadStatus(unittest.TestCase):
     """These replace the real grpcurl, so they pass without a dish."""

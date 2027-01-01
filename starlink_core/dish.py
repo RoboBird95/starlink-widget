@@ -62,7 +62,7 @@ def parse_status(raw: dict) -> DishStatus:
         upload_mbps=raw.get("uplinkThroughputBps", 0) / 1_000_000,
         latency_ms=latency if latency > 0 else None,
         uptime_s=int(raw["deviceState"]["uptimeS"]),  # the dish sends this as text
-        dish_id=raw.get("deviceInfo", {}).get("id", ""),
+        dish_id=(raw.get("deviceInfo") or {}).get("id", ""),
     )
 
 
