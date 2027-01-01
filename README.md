@@ -12,7 +12,7 @@ It talks directly to the dish over your local network. There is no account, logi
 
 **Details card:**
 
-- Online/offline status
+- Connection status: online, no internet, or can't reach the dish, with the reason when something is wrong
 - Download and upload speed (Mb/s)
 - Latency (ms)
 - Dish uptime (days)
@@ -25,7 +25,7 @@ The speeds are what your connection is carrying right now, not a speed test. Low
 - Ubuntu with the GNOME desktop. Other distributions should work if they support AppIndicators and have the same packages, but are untested.
 - A Starlink dish reachable at `192.168.100.1`, its default address
 - [`grpcurl`](https://github.com/fullstorydev/grpcurl), to talk to the dish
-- `jq`, Python 3, GTK 3, and Ayatana AppIndicator
+- `jq`, Python 3.10 or newer, GTK 3, and Ayatana AppIndicator
 
 ## Install
 
@@ -60,6 +60,7 @@ git clone https://github.com/RoboBird95/starlink-widget.git
 cd starlink-widget
 
 install -Dm755 starlink starlink-widget -t ~/.local/bin/
+install -Dm644 starlink_core/*.py -t ~/.local/bin/starlink_core/
 install -Dm644 starlink-widget.svg starlink-widget-top.svg -t ~/.local/share/icons/hicolor/scalable/apps/
 install -Dm644 starlink-widget.desktop -t ~/.local/share/applications/
 install -Dm644 starlink-widget.service -t ~/.config/systemd/user/
@@ -80,7 +81,7 @@ Click the top bar item and choose **Show details** to open the card. Closing the
 
 ### From the terminal
 
-The `starlink` command that feeds the widget also works by itself:
+The `starlink` command, which the widget uses for its graph, also works by itself:
 
 | Command | Output |
 | --- | --- |
@@ -103,20 +104,26 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 | File | Job |
 | --- | --- |
 | `starlink` | Bash script that queries the dish with `grpcurl` and trims the reply with `jq` |
-| `starlink-widget` | Python/GTK app that runs `starlink` every 5 seconds and draws the top bar item and card |
+| `starlink-widget` | Python/GTK app that refreshes every 5 seconds and draws the top bar item and card. It gets the status from `starlink_core` and the graph from `starlink --history` |
+| `starlink_core/` | Python module that reads the dish's status with `grpcurl` and works out which connection state it's in |
+| `tests/` | Tests for `starlink_core`. Run them with `python3 -m unittest`; no dish needed |
 | `starlink-widget.service` | systemd user service that starts the widget at login and restarts it if it crashes |
 | `starlink-widget.desktop` | App menu entry |
 | `starlink-widget.svg`, `starlink-widget-top.svg` | App icon and top bar icon |
 
 ## Troubleshooting
 
-**It says "Offline".** The widget couldn't get an answer from the dish. Run the command from step 3:
+**It says "Can't reach dish".** The widget couldn't get a usable answer from the dish. Open the card to see the reason:
 
-- `command not found`: `grpcurl` isn't installed.
-- It times out: your computer can't reach `192.168.100.1`. Check that you're on your Starlink network and not routing through a VPN. If you use your own router, it may need a static route to that address.
-- It works, but the widget still says "Offline": check that `jq` is installed, then restart the widget with `systemctl --user restart starlink-widget`.
+- `grpcurl isn't installed`: install it with step 2. If you already have, make sure it's in one of the folders on the `PATH` line of `starlink-widget.service`.
+- `no answer from the dish` or `the dish took too long to answer`: run the command from step 3. If that fails too, your computer can't reach `192.168.100.1`. Check that you're on your Starlink network and not routing through a VPN. If you use your own router, it may need a static route to that address.
+- `the dish sent an unexpected reply`: a firmware update may have changed the dish's local interface. Please open an issue.
 
-**It says "Online" but the internet is down.** "Online" means the dish is answering on your local network. It doesn't confirm that the dish has a satellite connection.
+**It says "No internet".** Your computer can reach the dish, but the dish reports an outage or a disabled service. The card shows the cause the dish gave, such as `no sats`.
+
+**It says "Online" but the internet is down.** "Online" means the dish answered and didn't report a problem. The widget doesn't test the internet itself, so the fault may be elsewhere, such as your router or DNS.
+
+**The graph is empty.** Check that `jq` is installed, then run `starlink --history`. It should print a list of numbers.
 
 **Nothing appears in the top bar.** Make sure the Ubuntu AppIndicators extension is enabled in the Extensions app, then check the log:
 
@@ -131,6 +138,7 @@ journalctl --user -u starlink-widget -n 50
 ```bash
 systemctl --user disable --now starlink-widget
 rm ~/.local/bin/starlink ~/.local/bin/starlink-widget
+rm -r ~/.local/bin/starlink_core
 rm ~/.local/share/icons/hicolor/scalable/apps/starlink-widget.svg
 rm ~/.local/share/icons/hicolor/scalable/apps/starlink-widget-top.svg
 rm ~/.local/share/applications/starlink-widget.desktop

@@ -5,6 +5,7 @@ import json
 import subprocess
 import gi
 import threading
+from starlink_core.dish import Connection, read_status
 
 
 gi.require_version("Gtk", "3.0")
@@ -67,8 +68,8 @@ Gtk.StyleContext.add_provider_for_screen(
 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=16)
 card.add(box)
 
-status = Gtk.Label(xalign=0)
-box.pack_start(status, False, False, 0)
+status_label = Gtk.Label(xalign=0)
+box.pack_start(status_label, False, False, 0)
 
 row = Gtk.Box(spacing=24)
 box.pack_start(row, False, False, 0)
@@ -128,29 +129,52 @@ menu.show_all()
 item.set_menu(menu)
 
 # 4. Keep running
-def show(stats, points):
-    if stats is None:
-        item.set_label("Offline", "")
-        status.set_markup("<b>STARLINK</b>\n<span color='#f87171'>●</span> Offline")
-        row.set_opacity(0.3)
+def show(status, points):
+    if status.connection is Connection.UNREACHABLE:
+        color = "#f87171"  # red
+    elif status.connection is Connection.NO_INTERNET:
+        color = "#fbbf24"  # amber
     else:
-        item.set_label(f"↓ {stats['download']}  ↑ {stats['upload']}  {stats['latency']} ms", "")
-        status.set_markup("<b>STARLINK</b>\n<span color='#4ade80'>●</span> Online")
+        color = "#4ade80"  # green
+
+    text = status.connection.value
+    if status.reason:
+        text += f" ({status.reason})"
+    text = GLib.markup_escape_text(text)
+    status_label.set_markup(f"<b>STARLINK</b>\n<span color='{color}'>●</span> {text}")
+
+    if status.connection is Connection.UNREACHABLE:
+        item.set_label(status.connection.value, "")
+        row.set_opacity(0.3)
+        return False
+
+    # The dish answered, so there are numbers to show
+    download = f"{status.download_mbps:.1f}"
+    upload = f"{status.upload_mbps:.1f}"
+    latency = "–" if status.latency_ms is None else f"{status.latency_ms:.0f}"
+    uptime = f"{status.uptime_s / 86400:.1f}"
+
+    if status.connection is Connection.ONLINE:
+        item.set_label(f"↓ {download}  ↑ {upload}  {latency} ms", "")
         row.set_opacity(1)
-        down_label.set_markup(big("Download", stats['download'], "Mb/s"))
-        up_label.set_markup(big("Upload", stats['upload'], "Mb/s"))
-        latency_label.set_markup(big("Latency", stats['latency'], "ms"))
-        uptime_label.set_markup(big("Uptime", stats['uptime'], "Days"))
-        history[:] = points
-        if history:
-            peak_label.set_text(f"Peak: {round(max(history), 1)} Mb/s")
-        graph.queue_draw()
+    else:
+        item.set_label(status.connection.value, "")
+        row.set_opacity(0.3)
+
+    down_label.set_markup(big("Download", download, "Mb/s"))
+    up_label.set_markup(big("Upload", upload, "Mb/s"))
+    latency_label.set_markup(big("Latency", latency, "ms"))
+    uptime_label.set_markup(big("Uptime", uptime, "Days"))
+    history[:] = points
+    if history:
+        peak_label.set_text(f"Peak: {round(max(history), 1)} Mb/s")
+    graph.queue_draw()
     return False
 
 def fetch():
-    stats = get_stats()
+    status = read_status()          # was: stats = get_stats()
     points = get_history()
-    GLib.idle_add(show, stats, points)
+    GLib.idle_add(show, status, points)
 
 def update():
     threading.Thread(target=fetch, daemon=True).start()
