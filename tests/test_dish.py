@@ -11,6 +11,7 @@ from starlink_core.dish import Connection, parse_status, read_status
 def reply(**changes):
     """A made-up healthy reply, shaped like a real one, with any changes applied."""
     return {
+        "deviceInfo": {"id": "ut-made-up"},
         "deviceState": {"uptimeS": "86400"},
         "downlinkThroughputBps": 50_000_000,
         "uplinkThroughputBps": 5_000_000,
@@ -29,6 +30,7 @@ class ParseStatus(unittest.TestCase):
         self.assertEqual(status.upload_mbps, 5)
         self.assertEqual(status.latency_ms, 25)
         self.assertEqual(status.uptime_s, 86400)
+        self.assertEqual(status.dish_id, "ut-made-up")
 
     def test_outage_means_no_internet(self):
         status = parse_status(reply(outage={"cause": "NO_SATS"}, popPingLatencyMs=-1))
@@ -45,6 +47,12 @@ class ParseStatus(unittest.TestCase):
         status = parse_status(reply(disablementCode="NO_ACTIVE_ACCOUNT"))
         self.assertEqual(status.connection, Connection.NO_INTERNET)
         self.assertEqual(status.reason, "service disabled: no active account")
+
+    def test_missing_dish_id_is_left_empty(self):
+        # grpcurl writes null for a section the dish didn't send
+        status = parse_status(reply(deviceInfo=None))
+        self.assertEqual(status.connection, Connection.ONLINE)
+        self.assertEqual(status.dish_id, "")
 
 
 class ReadStatus(unittest.TestCase):

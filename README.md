@@ -106,6 +106,7 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 | `starlink` | Bash script that queries the dish with `grpcurl` and trims the reply with `jq` |
 | `starlink-widget` | Python/GTK app that refreshes every 5 seconds and draws the top bar item and card. It gets the status from `starlink_core` and the graph from `starlink --history` |
 | `starlink_core/` | Python module that reads the dish's status with `grpcurl` and works out which connection state it's in |
+| `starlink_core/sites.py`, `starlink_core/monitor.py` | Groundwork for watching several dishes: the list of sites, and a log of readings for each. The widget doesn't use these yet |
 | `tests/` | Tests for `starlink_core`. Run them with `python3 -m unittest`; no dish needed |
 | `starlink-widget.service` | systemd user service that starts the widget at login and restarts it if it crashes |
 | `starlink-widget.desktop` | App menu entry |

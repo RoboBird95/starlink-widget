@@ -26,6 +26,7 @@ class DishStatus:
     upload_mbps: float | None = None
     latency_ms: float | None = None
     uptime_s: int | None = None
+    dish_id: str = ""  # the dish's own ID, known only once it has answered
 
 
 def read_status(address: str = DEFAULT_ADDRESS) -> DishStatus:
@@ -61,6 +62,7 @@ def parse_status(raw: dict) -> DishStatus:
         upload_mbps=raw.get("uplinkThroughputBps", 0) / 1_000_000,
         latency_ms=latency if latency > 0 else None,
         uptime_s=int(raw["deviceState"]["uptimeS"]),  # the dish sends this as text
+        dish_id=(raw.get("deviceInfo") or {}).get("id", ""),
     )
 
 
