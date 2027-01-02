@@ -19,8 +19,8 @@ class DetailsPage(Gtk.ScrolledWindow):
             text = f"There's a mistake in your site list, so only the home dish is shown.\n{sites_problem}"
             column.pack_start(Gtk.Label(label=text, xalign=0, wrap=True), False, False, 0)
 
-        if len(logs) > 1:
-            column.pack_start(self.make_picker(logs), False, False, 0)
+        self.picker_space = Gtk.Box()
+        column.pack_start(self.picker_space, False, False, 0)
 
         self.status_label = Gtk.Label(xalign=0, wrap=True)
         column.pack_start(self.status_label, False, False, 0)
@@ -48,6 +48,17 @@ class DetailsPage(Gtk.ScrolledWindow):
         small_note.set_markup(f"<span color='{GRAY}' size='small'>{note}</span>")
         column.pack_start(small_note, False, False, 0)
 
+        self.show_dishes(logs)
+
+    def show_dishes(self, logs):
+        """Call this when the list of dishes changes."""
+        if self.chosen not in logs:
+            self.chosen = logs[0]
+        for old_picker in self.picker_space.get_children():
+            old_picker.destroy()
+        if len(logs) > 1:  # with one dish there's nothing to pick
+            self.picker_space.pack_start(self.make_picker(logs), False, False, 0)
+        self.picker_space.show_all()
         self.refresh(self.chosen)
 
     def make_picker(self, logs):
@@ -59,9 +70,11 @@ class DetailsPage(Gtk.ScrolledWindow):
             button = Gtk.RadioButton.new_with_label_from_widget(first, log.site.name)
             button.set_mode(False)  # look like a button, not a round dot
             button.get_style_context().add_class("soft")
-            button.connect("toggled", self.choose, log)
             picker.pack_start(button, False, False, 0)
             first = first or button
+            if log is self.chosen:
+                button.set_active(True)
+            button.connect("toggled", self.choose, log)
         return picker
 
     def choose(self, button, log):

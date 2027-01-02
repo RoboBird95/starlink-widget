@@ -103,24 +103,17 @@ Click the top bar item and choose **Show details** to open the card. Closing the
 The buttons at the top left of the card open two more pages, and the back arrow returns to the card:
 
 - **More details** (+) shows everything about a dish: obstructions, dropped pings, cable speed, software update, alerts, and graphs of download, upload and latency. The graphs start when the widget does.
-- **Management** has the speed test. Network devices and pausing will go here too, but aren't built yet.
+- **Management** is where you add and remove dishes, and run a speed test. Network devices and pausing will go here too, but aren't built yet.
 
 **Speed test:** it runs at full speed for 10 seconds each way, so it can use several hundred megabytes on a fast connection. It uses public [LibreSpeed](https://librespeed.org) servers, which see your IP address like any website does. The widget keeps the results, without your IP address, in `~/.local/share/starlink-widget/speedtests.jsonl`.
 
 ### Watching more than one dish
 
-List your dishes in `~/.config/starlink-widget/sites.json`. The first one is shown in the top bar and on the card, and the details page gets a button for each. Use the address `simulated` for a pretend dish:
+Open **Management** and add a dish under **Dishes** with a name and its address. The details page then gets a button for each dish. The first dish in the list is the one in the top bar and on the card.
 
-```json
-[
-  {"name": "Home"},
-  {"name": "Practice dish", "address": "simulated"}
-]
-```
+Your computer has to be able to reach the address. A dish at another site needs something like a VPN to that network.
 
-Restart the widget after changing the list.
-
-**Quit** stops it until your next login. To start it again sooner, open **Starlink** from your app menu.
+The list is kept in `~/.config/starlink-widget/sites.json`. To try things out with one real dish, add another with the address `simulated`, and remove it when you're done.
 
 ### From the terminal
 

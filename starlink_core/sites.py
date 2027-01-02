@@ -1,6 +1,7 @@
 """The list of dishes to watch. Nothing in here contacts a dish.
 
-The list lives in ~/.config/starlink-widget/sites.json and looks like this:
+The management page edits the list. It's kept in
+~/.config/starlink-widget/sites.json and looks like this:
 
 [
   {"name": "Home", "address": "192.168.100.1:9200"},
@@ -11,11 +12,13 @@ A site can also have a "dish_id", to get a warning if a different dish answers.
 """
 
 import json
-from dataclasses import dataclass
+import os
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from starlink_core.dish import DEFAULT_ADDRESS
 
+SIMULATED = "simulated"  # use this as a site's address to get a pretend dish
 SITES_FILE = Path.home() / ".config" / "starlink-widget" / "sites.json"
 
 
@@ -50,6 +53,37 @@ def load_sites(path: Path = SITES_FILE) -> list[Site]:
             raise SitesFileError(f"{path}, site {number}: {problem}")
         sites.append(Site(**entry))
     return sites
+
+
+def save_sites(sites: list[Site], path: Path = SITES_FILE) -> None:
+    """Replace the saved list with this one."""
+    entries = [
+        {key: value for key, value in asdict(site).items() if value} for site in sites
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Write a new file, then swap it in, so a crash can't leave half a list
+    new_file = path.with_name(path.name + ".new")
+    new_file.write_text(json.dumps(entries, indent=2) + "\n")
+    os.replace(new_file, path)
+
+
+def new_site(name: str, address: str, sites: list[Site]) -> Site:
+    """Make a site from what someone typed, or raise ValueError saying what's wrong."""
+    name, address = name.strip(), address.strip()
+    if not name:
+        raise ValueError("Give the dish a name.")
+    if not address:
+        raise ValueError("Enter the dish's address.")
+    if " " in address or "/" in address or address.startswith("-"):
+        raise ValueError("The address should look like 10.0.0.5 or 10.0.0.5:9200.")
+    if ":" not in address and address != SIMULATED:
+        address += ":9200"  # the port every dish uses
+    if any(site.name.lower() == name.lower() for site in sites):
+        raise ValueError(f"You already have a dish called {name}.")
+    for site in sites:
+        if site.address == address != SIMULATED:
+            raise ValueError(f"{site.name} already uses that address.")
+    return Site(name, address)
 
 
 def find_mistake(entry) -> str:

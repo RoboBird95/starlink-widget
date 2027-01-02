@@ -11,9 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from starlink_core.dish import Connection, DishStatus, read_status
-from starlink_core.sites import Site, SitesFileError, load_sites
+from starlink_core.sites import SIMULATED, Site, SitesFileError, load_sites
 
-SIMULATED = "simulated"  # use this as a site's address to get a pretend dish
 LOG_LENGTH = 180  # 15 minutes of readings, at one every 5 seconds
 
 
@@ -23,7 +22,7 @@ class Reading:
     status: DishStatus
 
 
-@dataclass
+@dataclass(eq=False)  # two logs are only the same if they're the same object
 class SiteLog:
     """One site, together with its own recent readings."""
 
