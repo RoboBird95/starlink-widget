@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from starlink_core.dish import Connection, parse_status, read_status
+from starlink_core.dish import Connection, DishStatus, as_json, as_text, parse_status, read_status
 
 
 def reply(**changes):
@@ -81,6 +81,29 @@ class ReadStatus(unittest.TestCase):
         for name, result in failures.items():
             with self.subTest(name):
                 self.assertEqual(self.read(**result).connection, Connection.UNREACHABLE)
+
+
+class Output(unittest.TestCase):
+    """What the `starlink` command prints."""
+
+    outage = parse_status(reply(outage={"cause": "NO_SATS"}, popPingLatencyMs=-1))
+
+    def test_text_reports_an_outage(self):
+        text = as_text(self.outage)
+        self.assertIn("No internet (no sats)", text)
+        self.assertIn("Latency:  unknown", text)
+
+    def test_json_reports_an_outage(self):
+        data = json.loads(as_json(self.outage))
+        self.assertEqual(data["connection"], "no_internet")
+        self.assertEqual(data["reason"], "no sats")
+        self.assertIsNone(data["latency"])
+        self.assertEqual(data["uptime"], 1)
+
+    def test_an_unreachable_dish_has_no_numbers(self):
+        status = DishStatus(Connection.UNREACHABLE, "no answer from the dish")
+        self.assertEqual(as_text(status), "Can't reach dish (no answer from the dish)")
+        self.assertIsNone(json.loads(as_json(status))["download"])
 
 
 if __name__ == "__main__":

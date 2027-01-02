@@ -176,8 +176,14 @@ def fetch():
     points = get_history()
     GLib.idle_add(show, status, points)
 
+fetcher = None  # the background thread doing the current check
+
 def update():
-    threading.Thread(target=fetch, daemon=True).start()
+    global fetcher
+    # If the last check is still waiting on the dish, let it finish first
+    if fetcher is None or not fetcher.is_alive():
+        fetcher = threading.Thread(target=fetch, daemon=True)
+        fetcher.start()
     return True
 
 update()

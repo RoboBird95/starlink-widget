@@ -26,15 +26,41 @@ class Site:
     dish_id: str = ""  # which dish should answer; empty means any
 
 
+class SitesFileError(Exception):
+    """The site list has a mistake. The message says what to fix."""
+
+
 def load_sites(path: Path = SITES_FILE) -> list[Site]:
     """Read the site list. Without a file, watch just the home dish."""
     if not path.exists():
         return [Site("Home")]
 
-    sites = []
     try:
-        for entry in json.loads(path.read_text()):
-            sites.append(Site(**entry))
-    except (ValueError, TypeError) as error:
-        raise ValueError(f"There's a mistake in {path}: {error}") from error
+        entries = json.loads(path.read_text())
+    except json.JSONDecodeError as error:
+        raise SitesFileError(f"{path}, line {error.lineno}: {error.msg}") from error
+
+    if not isinstance(entries, list) or not entries:
+        raise SitesFileError(f"{path}: it needs a list with at least one site in it")
+
+    sites = []
+    for number, entry in enumerate(entries, start=1):
+        problem = find_mistake(entry)
+        if problem:
+            raise SitesFileError(f"{path}, site {number}: {problem}")
+        sites.append(Site(**entry))
     return sites
+
+
+def find_mistake(entry) -> str:
+    """Return what's wrong with one site from the file, or "" if it's fine."""
+    if not isinstance(entry, dict):
+        return 'it should look like {"name": "Home"}'
+    for key, value in entry.items():
+        if key not in ("name", "address", "dish_id"):
+            return f'"{key}" isn\'t a setting; use name, address or dish_id'
+        if not isinstance(value, str):
+            return f'"{key}" should be text in quotes'
+    if not entry.get("name"):
+        return "it needs a name"
+    return ""
