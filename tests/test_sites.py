@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from starlink_core.dish import DEFAULT_ADDRESS
-from starlink_core.sites import Site, SitesFileError, load_sites
+from starlink_core.sites import Site, SitesFileError, load_sites, new_site, save_sites
 
 
 class LoadSites(unittest.TestCase):
@@ -41,3 +41,36 @@ class LoadSites(unittest.TestCase):
                     load_sites(self.path)
                 self.assertIn(hint, str(caught.exception))
                 self.assertIn("sites.json", str(caught.exception))
+
+
+class SaveSites(unittest.TestCase):
+    def test_a_saved_list_loads_back_the_same(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "new-folder" / "sites.json"
+            sites = [Site("Home"), Site("Cabin", "10.0.0.5:9200", "abc")]
+            save_sites(sites, path)
+            self.assertEqual(load_sites(path), sites)
+            self.assertEqual([file.name for file in path.parent.iterdir()], ["sites.json"])
+
+
+class NewSite(unittest.TestCase):
+    home = [Site("Home")]
+
+    def test_tidies_what_was_typed(self):
+        self.assertEqual(new_site(" Cabin ", " 10.0.0.5 ", self.home), Site("Cabin", "10.0.0.5:9200"))
+        self.assertEqual(new_site("A", "10.0.0.5:99", self.home), Site("A", "10.0.0.5:99"))
+        self.assertEqual(new_site("Test", "simulated", self.home), Site("Test", "simulated"))
+
+    def test_says_whats_wrong(self):
+        mistakes = {
+            ("", "10.0.0.5"): "name",
+            ("Cabin", " "): "address",
+            ("Cabin", "http://10.0.0.5"): "should look like",
+            ("Cabin", "-plaintext"): "should look like",
+            ("home", "10.0.0.5"): "already have",
+            ("Cabin", "192.168.100.1"): "Home already uses",
+        }
+        for (name, address), hint in mistakes.items():
+            with self.subTest(name=name, address=address):
+                with self.assertRaisesRegex(ValueError, hint):
+                    new_site(name, address, self.home)

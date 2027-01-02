@@ -1,27 +1,34 @@
-"""The management page. For now it's the layout only; each tool gets built next."""
+"""The management page: one panel for each tool. Some aren't built yet."""
 
 from gi.repository import Gtk
 
+from starlink_pages.devices import DevicesPanel
+from starlink_pages.dishes import DishesPanel
+from starlink_pages.speedtest import SpeedTestPanel
 from starlink_pages.style import GRAY
 
-TOOLS = [
-    ("Speed test", "Measure your real download, upload and latency, and keep the results."),
-    ("Devices on your network", "Find and name everything connected, and spot new devices."),
+NOT_BUILT_YET = [
     ("Pause internet access", "Pause a device by hand or on a schedule, like an Xbox after 8 PM."),
 ]
 
 
-class ManagementPage(Gtk.Box):
-    def __init__(self):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+class ManagementPage(Gtk.ScrolledWindow):
+    def __init__(self, logs, sites_problem, when_changed):
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.get_style_context().add_class("page")
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=16)
-        self.pack_start(column, True, True, 0)
+        self.add(column)
 
         title = Gtk.Label(xalign=0)
         title.set_markup("<b>MANAGEMENT</b>")
         column.pack_start(title, False, False, 0)
-        for name, description in TOOLS:
+        self.dishes = DishesPanel(logs, sites_problem, when_changed)
+        self.speed_test = SpeedTestPanel()
+        column.pack_start(self.dishes, False, False, 0)
+        column.pack_start(self.speed_test, False, False, 0)
+        self.devices = DevicesPanel()
+        column.pack_start(self.devices, False, False, 0)
+        for name, description in NOT_BUILT_YET:
             column.pack_start(self.make_panel(name, description), False, False, 0)
 
     def make_panel(self, name, description):

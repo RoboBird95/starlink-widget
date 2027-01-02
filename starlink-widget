@@ -26,7 +26,6 @@ try:
 except SitesFileError as error:
     logs = [SiteLog(Site("Home"))]
     sites_problem = str(error)
-main_log = logs[0]
 
 def get_history():
     """Return the graph's points, or [] on any failure so the live stats still show."""
@@ -88,7 +87,14 @@ css.load_from_data(b""".card {
     color: #e5e7eb;
 }
 .card button.soft:hover { background: rgba(255, 255, 255, 0.20); }
+.card button.soft:disabled { color: rgba(229, 231, 235, 0.4); }
 .card button.soft:checked { background: rgba(196, 181, 253, 0.35); }
+.card entry {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: none;
+    color: #e5e7eb;
+}
 .card .panel {
     background: rgba(255, 255, 255, 0.05);
     border-radius: 12px;
@@ -145,7 +151,7 @@ graph.connect("draw", draw_graph)
 
 # The three pages. The first is the card above; buttons in the header open the others
 details_page = DetailsPage(logs, sites_problem)
-management_page = ManagementPage()
+management_page = ManagementPage(logs, sites_problem, lambda: dishes_changed())
 
 pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
 pages.set_homogeneous(False)  # lets the first page stay small
@@ -154,7 +160,7 @@ pages.add_named(details_page, "details")
 pages.add_named(management_page, "management")
 card.add(pages)
 
-PAGE_SIZES = {"card": (320, 160), "details": (760, 720), "management": (560, 400)}
+PAGE_SIZES = {"card": (320, 160), "details": (760, 720), "management": (560, 640)}
 
 def open_page(name):
     pages.set_visible_child_name(name)
@@ -229,29 +235,41 @@ def show(status, points):
 def fetch(log):
     """Runs in the background, because a dish can take seconds to answer."""
     reading = take_reading(log.site)
-    points = get_history() if log is main_log else []
+    uses_history = log is logs[0] and log.site.address == DEFAULT_ADDRESS
+    points = get_history() if uses_history else []
     GLib.idle_add(receive, log, reading, points)
 
 def receive(log, reading, points):
     """Runs on the main thread, the only one allowed to touch the window."""
+    if log not in logs:
+        return False  # this dish was removed while we waited for it
     log.readings.append(reading)
-    if log is main_log:
+    if log is logs[0]:
         if log.site.address != DEFAULT_ADDRESS:
             # `starlink --history` only knows the default dish, so use our own log
             points = [r.status.download_mbps or 0 for r in log.readings]
         show(reading.status, points)
     details_page.refresh(log)
+    management_page.dishes.refresh(log)
     return False
 
-fetchers = {}  # the background thread checking each dish, by its place in the list
+fetchers = {}  # the background thread checking each dish
 
 def update():
-    for number, log in enumerate(logs):
+    for log in logs:
         # If a dish's last check is still waiting, let it finish first
-        if number not in fetchers or not fetchers[number].is_alive():
-            fetchers[number] = threading.Thread(target=fetch, args=(log,), daemon=True)
-            fetchers[number].start()
+        if log not in fetchers or not fetchers[log].is_alive():
+            fetchers[log] = threading.Thread(target=fetch, args=(log,), daemon=True)
+            fetchers[log].start()
     return True
+
+def dishes_changed():
+    """The management page calls this after adding or removing a dish."""
+    for log in list(fetchers):
+        if log not in logs:
+            del fetchers[log]
+    details_page.show_dishes(logs)
+    update()  # check a new dish now, not at the next 5 second tick
 
 update()
 GLib.timeout_add_seconds(5, update)
