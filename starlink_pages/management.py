@@ -2,12 +2,12 @@
 
 from gi.repository import Gtk
 
+from starlink_pages.devices import DevicesPanel
 from starlink_pages.dishes import DishesPanel
 from starlink_pages.speedtest import SpeedTestPanel
 from starlink_pages.style import GRAY
 
 NOT_BUILT_YET = [
-    ("Devices on your network", "Find and name everything connected, and spot new devices."),
     ("Pause internet access", "Pause a device by hand or on a schedule, like an Xbox after 8 PM."),
 ]
 
@@ -26,6 +26,8 @@ class ManagementPage(Gtk.ScrolledWindow):
         self.speed_test = SpeedTestPanel()
         column.pack_start(self.dishes, False, False, 0)
         column.pack_start(self.speed_test, False, False, 0)
+        self.devices = DevicesPanel()
+        column.pack_start(self.devices, False, False, 0)
         for name, description in NOT_BUILT_YET:
             column.pack_start(self.make_panel(name, description), False, False, 0)
 

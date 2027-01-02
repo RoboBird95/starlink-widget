@@ -45,10 +45,10 @@ sudo apt install ./grpcurl_*_linux_amd64.deb
 
 The snap version (`sudo snap install grpcurl`) should work too.
 
-For the speed test, also install LibreSpeed's command-line tool. It's in Ubuntu 25.04 and newer, and everything else works without it:
+The speed test and the device list each need one more tool. Everything else works without them. `librespeed-cli` is in Ubuntu 25.04 and newer:
 
 ```bash
-sudo apt install librespeed-cli
+sudo apt install librespeed-cli nmap
 ```
 
 **3. Check that your computer can reach the dish**
@@ -103,9 +103,11 @@ Click the top bar item and choose **Show details** to open the card. Closing the
 The buttons at the top left of the card open two more pages, and the back arrow returns to the card:
 
 - **More details** (+) shows everything about a dish: obstructions, dropped pings, cable speed, software update, alerts, and graphs of download, upload and latency. The graphs start when the widget does.
-- **Management** is where you add and remove dishes, and run a speed test. Network devices and pausing will go here too, but aren't built yet.
+- **Management** is where you add and remove dishes, run a speed test, and see the devices on your network. Pausing devices will go here too, but isn't built yet.
 
 **Speed test:** it runs at full speed for 10 seconds each way, so it can use several hundred megabytes on a fast connection. It uses public [LibreSpeed](https://librespeed.org) servers, which see your IP address like any website does. The widget keeps the results, without your IP address, in `~/.local/share/starlink-widget/speedtests.jsonl`.
+
+**Devices on your network:** **Scan** finds everything connected, including devices that ignore pings, and works with any router. A Starlink router also supplies the names it knows. You can rename devices, and ones that weren't there before are marked as new. **Look closer** lists the services a device offers, like a web page or file sharing. Only scan networks you own or look after. The list stays on your computer, in `~/.local/share/starlink-widget/devices.json`.
 
 ### Watching more than one dish
 
@@ -164,6 +166,8 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 **It says "Online" but the internet is down.** "Online" means the dish answered and didn't report a problem. The widget doesn't test the internet itself, so the fault may be elsewhere, such as your router or DNS.
 
 **The speed test doesn't finish.** If it says `librespeed-cli isn't installed`, see step 2. If no test server answers, check that the internet works and try again in a minute.
+
+**The device scan doesn't work.** If it says `nmap isn't installed`, see step 2. If it can't find your home network, turn off your VPN and try again. Devices that are asleep may not show up until they wake.
 
 **The graph is empty.** Check that `jq` is installed, then run `starlink --history`. It should print a list of numbers.
 
