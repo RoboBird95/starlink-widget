@@ -107,7 +107,7 @@ The buttons at the top left of the card open two more pages, and the back arrow 
 
 **Speed test:** it runs at full speed for 10 seconds each way, so it can use several hundred megabytes on a fast connection. It uses public [LibreSpeed](https://librespeed.org) servers, which see your IP address like any website does. The widget keeps the results, without your IP address, in `~/.local/share/starlink-widget/speedtests.jsonl`.
 
-**Devices on your network:** **Scan** finds everything connected, including devices that ignore pings, and works with any router. A Starlink router also supplies the names it knows. You can rename devices, and ones that weren't there before are marked as new. **Look closer** lists the services a device offers, like a web page or file sharing. Only scan networks you own or look after. The list stays on your computer, in `~/.local/share/starlink-widget/devices.json`.
+**Devices on your network:** **Scan** finds everything connected, including devices that ignore pings, and works with any router. A Starlink router also supplies the names it knows, and shows which devices were paused when you scanned. You can rename devices, and ones that weren't there before are marked as new. **Look closer** lists the services a device offers, like a web page or file sharing. Only scan networks you own or look after. The list stays on your computer, in `~/.local/share/starlink-widget/devices.json`.
 
 ### Watching more than one dish
 

@@ -7,6 +7,7 @@ It works with any router. Three sources are combined, matched by MAC address
   1. nmap knocks on every address, so that each device has to respond
   2. the computer's neighbour table then lists who did, with their MAC address
   3. a Starlink router, if there is one, adds the names it knows
+     and says which devices are paused
 """
 
 import ipaddress
@@ -38,6 +39,7 @@ class Device:
     first_seen: float = 0
     last_seen: float = 0
     is_new: bool = False  # turned up for the first time in the latest scan
+    is_paused: bool = False  # the router was blocking it during the latest scan
 
     @property
     def name(self) -> str:
@@ -96,16 +98,20 @@ def scan() -> list[Device]:
 
     addresses = parse_neighbours(neighbours)  # {mac: ip}
     addresses[network.own_mac] = network.own_ip  # we aren't our own neighbour
-    router_names = ask_router(network.router_ip)
+    clients = ask_router(network.router_ip)
 
     devices = []
     for mac, ip in addresses.items():
-        found_name = router_names.get(mac) or host_names.get(ip, "")
+        client = clients.get(mac, {})
+        found_name = client.get("name") or host_names.get(ip, "")
         if ip == network.router_ip:
             found_name = found_name or "Router"
         if mac == network.own_mac:
             found_name = found_name or "This computer"
-        devices.append(Device(mac, ip, found_name=found_name, maker=find_maker(mac)))
+        devices.append(Device(
+            mac, ip, found_name=found_name, maker=find_maker(mac),
+            is_paused=client.get("blocked") is True,
+        ))
     return devices
 
 
@@ -135,15 +141,15 @@ def parse_neighbours(text: str) -> dict[str, str]:
         raise ScanError("couldn't read the list of neighbours") from None
 
 
-def ask_router(router_ip: str) -> dict[str, str]:
-    """{mac: name} from a Starlink router, or {} from any other kind."""
+def ask_router(router_ip: str) -> dict[str, dict]:
+    """{mac: what the router says about it} from a Starlink router, or {} from any other kind."""
     command = [
         "grpcurl", "-plaintext", "-max-time", "5", "-d", '{"wifi_get_clients":{}}',
         f"{router_ip}:9000", "SpaceX.API.Device.Device/Handle",
     ]
     try:
         clients = json.loads(run(command, 10))["wifiGetClients"]["clients"]
-        return {c["macAddress"].lower(): c["name"] for c in clients if c.get("name") and c.get("macAddress")}
+        return {client["macAddress"].lower(): client for client in clients if client.get("macAddress")}
     except (ScanError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 

@@ -19,7 +19,7 @@ NEIGHBOURS = [
     {"dst": "192.168.1.50", "state": ["FAILED"]},
 ]
 CLIENTS = {"wifiGetClients": {"clients": [
-    {"macAddress": "02:00:00:00:00:20", "name": "Made-up phone"}, {"name": "no address"},
+    {"macAddress": "02:00:00:00:00:20", "name": "Made-up phone", "blocked": True}, {"name": "no address"},
 ]}}
 
 
@@ -47,6 +47,11 @@ class Scan(unittest.TestCase):
             "192.168.1.20": "Made-up phone",
             "192.168.1.5": "This computer",
         })
+
+    @patch("starlink_core.devices.run", fake_run)
+    def test_shows_what_the_router_has_paused(self):
+        paused = [device.ip for device in devices.scan() if device.is_paused]
+        self.assertEqual(paused, ["192.168.1.20"])
 
     def test_still_works_without_a_starlink_router(self):
         def other_router(command, timeout):

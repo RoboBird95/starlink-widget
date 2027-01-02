@@ -129,6 +129,8 @@ class DevicesPanel(Gtk.Box):
         if device.mac in self.services:
             facts.append(self.services[device.mac])
         badge = "  <span color='#fbbf24' size='small'>NEW</span>" if device.is_new else ""
+        if device.is_paused and here:
+            badge += "  <span color='#f87171' size='small'>PAUSED</span>"
         label = Gtk.Label(xalign=0, wrap=True)
         label.set_markup(
             f"{name}{badge}\n"
