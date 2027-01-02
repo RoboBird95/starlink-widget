@@ -61,6 +61,7 @@ cd starlink-widget
 
 install -Dm755 starlink starlink-widget -t ~/.local/bin/
 install -Dm644 starlink_core/*.py -t ~/.local/bin/starlink_core/
+install -Dm644 starlink_pages/*.py -t ~/.local/bin/starlink_pages/
 install -Dm644 starlink-widget.svg starlink-widget-top.svg -t ~/.local/share/icons/hicolor/scalable/apps/
 install -Dm644 starlink-widget.desktop -t ~/.local/share/applications/
 install -Dm644 starlink-widget.service -t ~/.config/systemd/user/
@@ -93,6 +94,24 @@ systemctl --user restart starlink-widget
 
 Click the top bar item and choose **Show details** to open the card. Closing the card leaves the widget running.
 
+The buttons at the top left of the card open two more pages, and the back arrow returns to the card:
+
+- **More details** (+) shows everything about a dish: obstructions, dropped pings, cable speed, software update, alerts, and graphs of download, upload and latency. The graphs start when the widget does.
+- **Management** is where the speed test, network devices and pausing will go. They aren't built yet.
+
+### Watching more than one dish
+
+List your dishes in `~/.config/starlink-widget/sites.json`. The first one is shown in the top bar and on the card, and the details page gets a button for each. Use the address `simulated` for a pretend dish:
+
+```json
+[
+  {"name": "Home"},
+  {"name": "Practice dish", "address": "simulated"}
+]
+```
+
+Restart the widget after changing the list.
+
 **Quit** stops it until your next login. To start it again sooner, open **Starlink** from your app menu.
 
 ### From the terminal
@@ -121,9 +140,10 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 | File | Job |
 | --- | --- |
 | `starlink` | Command for the terminal. It gets the status from `starlink_core`, and the graph history with `grpcurl` and `jq` |
-| `starlink-widget` | Python/GTK app that refreshes every 5 seconds and draws the top bar item and card. It gets the status from `starlink_core` and the graph from `starlink --history` |
+| `starlink-widget` | Python/GTK app that refreshes every 5 seconds and draws the top bar item and card. It gets the status from `starlink_core` and the card's graph from `starlink --history` |
+| `starlink_pages/` | The details and management pages, and the graph and styles they share |
 | `starlink_core/` | Python module that reads the dish's status with `grpcurl` and works out which connection state it's in |
-| `starlink_core/sites.py`, `starlink_core/monitor.py` | Groundwork for watching several dishes: the list of sites, and a log of readings for each. The widget doesn't use these yet |
+| `starlink_core/sites.py`, `starlink_core/monitor.py` | The list of dishes to watch, and a log of recent readings for each |
 | `tests/` | Tests for `starlink_core`. Run them with `python3 -m unittest`; no dish needed |
 | `starlink-widget.service` | systemd user service that starts the widget at login and restarts it if it crashes |
 | `starlink-widget.desktop` | App menu entry |
@@ -157,7 +177,7 @@ journalctl --user -u starlink-widget -n 50
 ```bash
 systemctl --user disable --now starlink-widget
 rm ~/.local/bin/starlink ~/.local/bin/starlink-widget
-rm -r ~/.local/bin/starlink_core
+rm -r ~/.local/bin/starlink_core ~/.local/bin/starlink_pages
 rm ~/.local/share/icons/hicolor/scalable/apps/starlink-widget.svg
 rm ~/.local/share/icons/hicolor/scalable/apps/starlink-widget-top.svg
 rm ~/.local/share/applications/starlink-widget.desktop

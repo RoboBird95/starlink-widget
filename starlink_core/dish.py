@@ -5,6 +5,7 @@ Try it from the repo folder:  python3 -m starlink_core.dish
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -28,6 +29,11 @@ class DishStatus:
     latency_ms: float | None = None
     uptime_s: int | None = None
     dish_id: str = ""  # the dish's own ID, known only once it has answered
+    obstructed_percent: float | None = None  # how much of its sky view is blocked
+    ping_drop_percent: float | None = None  # pings that got no answer
+    ethernet_mbps: int | None = None  # speed of the cable link, not the internet
+    update_state: str = ""  # what the dish's software updater is doing
+    alerts: tuple[str, ...] = ()  # problems the dish is warning about
 
 
 def read_status(address: str = DEFAULT_ADDRESS) -> DishStatus:
@@ -66,7 +72,23 @@ def parse_status(raw: dict) -> DishStatus:
         latency_ms=latency if latency > 0 else None,
         uptime_s=int(raw["deviceState"]["uptimeS"]),  # the dish sends this as text
         dish_id=(raw.get("deviceInfo") or {}).get("id", ""),
+        obstructed_percent=percent((raw.get("obstructionStats") or {}).get("fractionObstructed")),
+        ping_drop_percent=percent(raw.get("popPingDropRate")),
+        ethernet_mbps=raw.get("ethSpeedMbps") or None,
+        update_state=readable(raw.get("softwareUpdateState") or ""),
+        alerts=active_alerts(raw.get("alerts") or {}),
     )
+
+
+def percent(fraction) -> float | None:
+    """0.25 -> 25.0. Anything that isn't a number becomes None, meaning unknown."""
+    return fraction * 100 if isinstance(fraction, (int, float)) else None
+
+
+def active_alerts(alerts: dict) -> tuple[str, ...]:
+    """{"thermalThrottle": true, "isHeating": false} -> ("thermal throttle",)"""
+    names = [name for name, is_on in alerts.items() if is_on is True]
+    return tuple(re.sub("([A-Z])", r" \1", name).lower() for name in names)
 
 
 def find_problem(raw: dict) -> str:
