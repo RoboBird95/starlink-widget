@@ -2,7 +2,7 @@
 
 A Starlink status widget for the Ubuntu desktop. It keeps live speeds and latency in your top bar, with a glass-style card for the details.
 
-It talks directly to the dish over your local network. There is no account, login, or API key, and it doesn't send your data anywhere.
+It talks directly to the dish over your local network. There is no account, login, or API key, and it doesn't send your data anywhere. The one thing that uses the internet is the speed test, and only when you click it.
 
 ![Starlink Widget top bar readout and details card](docs/screenshot.png)
 
@@ -44,6 +44,12 @@ sudo apt install ./grpcurl_*_linux_amd64.deb
 ```
 
 The snap version (`sudo snap install grpcurl`) should work too.
+
+For the speed test, also install LibreSpeed's command-line tool. It's in Ubuntu 25.04 and newer, and everything else works without it:
+
+```bash
+sudo apt install librespeed-cli
+```
 
 **3. Check that your computer can reach the dish**
 
@@ -97,7 +103,9 @@ Click the top bar item and choose **Show details** to open the card. Closing the
 The buttons at the top left of the card open two more pages, and the back arrow returns to the card:
 
 - **More details** (+) shows everything about a dish: obstructions, dropped pings, cable speed, software update, alerts, and graphs of download, upload and latency. The graphs start when the widget does.
-- **Management** is where the speed test, network devices and pausing will go. They aren't built yet.
+- **Management** has the speed test. Network devices and pausing will go here too, but aren't built yet.
+
+**Speed test:** it runs at full speed for 10 seconds each way, so it can use several hundred megabytes on a fast connection. It uses public [LibreSpeed](https://librespeed.org) servers, which see your IP address like any website does. The widget keeps the results, without your IP address, in `~/.local/share/starlink-widget/speedtests.jsonl`.
 
 ### Watching more than one dish
 
@@ -161,6 +169,8 @@ If your shell can't find `starlink`, log out and back in. Ubuntu adds `~/.local/
 **It says "No internet".** Your computer can reach the dish, but the dish reports an outage or a disabled service. The card shows the cause the dish gave, such as `no sats`.
 
 **It says "Online" but the internet is down.** "Online" means the dish answered and didn't report a problem. The widget doesn't test the internet itself, so the fault may be elsewhere, such as your router or DNS.
+
+**The speed test doesn't finish.** If it says `librespeed-cli isn't installed`, see step 2. If no test server answers, check that the internet works and try again in a minute.
 
 **The graph is empty.** Check that `jq` is installed, then run `starlink --history`. It should print a list of numbers.
 

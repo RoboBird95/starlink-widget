@@ -88,6 +88,7 @@ css.load_from_data(b""".card {
     color: #e5e7eb;
 }
 .card button.soft:hover { background: rgba(255, 255, 255, 0.20); }
+.card button.soft:disabled { color: rgba(229, 231, 235, 0.4); }
 .card button.soft:checked { background: rgba(196, 181, 253, 0.35); }
 .card .panel {
     background: rgba(255, 255, 255, 0.05);
@@ -154,7 +155,7 @@ pages.add_named(details_page, "details")
 pages.add_named(management_page, "management")
 card.add(pages)
 
-PAGE_SIZES = {"card": (320, 160), "details": (760, 720), "management": (560, 400)}
+PAGE_SIZES = {"card": (320, 160), "details": (760, 720), "management": (560, 520)}
 
 def open_page(name):
     pages.set_visible_child_name(name)
