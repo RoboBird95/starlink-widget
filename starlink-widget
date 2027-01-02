@@ -5,13 +5,28 @@ import json
 import subprocess
 import gi
 import threading
-from starlink_core.dish import Connection, read_status
+from starlink_core.dish import DEFAULT_ADDRESS, Connection
+from starlink_core.monitor import SiteLog, take_reading
+from starlink_core.sites import Site, SitesFileError, load_sites
 
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("AyatanaAppIndicator3", "0.1")
 from gi.repository import Gtk, Gdk, GLib, AyatanaAppIndicator3 as TopBar
+from starlink_pages.details import DetailsPage
+from starlink_pages.management import ManagementPage
+from starlink_pages.style import big, connection_markup
 GLib.set_prgname("starlink-widget")
+
+# Every dish to watch, each with its own log. The first one is the main dish,
+# shown in the top bar and on the first page.
+sites_problem = ""
+try:
+    logs = [SiteLog(site) for site in load_sites()]
+except SitesFileError as error:
+    logs = [SiteLog(Site("Home"))]
+    sites_problem = str(error)
+main_log = logs[0]
 
 def get_history():
     """Return the graph's points, or [] on any failure so the live stats still show."""
@@ -61,13 +76,30 @@ css.load_from_data(b""".card {
 .card decoration {
     border-radius: 18px;
 }
+.card .page {
+    background: rgba(20, 24, 32, 0.85);
+    border-radius: 0 0 18px 18px;
+}
+.card button.soft {
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: none;
+    text-shadow: none;
+    color: #e5e7eb;
+}
+.card button.soft:hover { background: rgba(255, 255, 255, 0.20); }
+.card button.soft:checked { background: rgba(196, 181, 253, 0.35); }
+.card .panel {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 12px;
+}
 """)
 Gtk.StyleContext.add_provider_for_screen(
     Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
 )
 
 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin=16)
-card.add(box)
 
 status_label = Gtk.Label(xalign=0)
 box.pack_start(status_label, False, False, 0)
@@ -111,17 +143,49 @@ def draw_graph(area, cr):
 graph.connect("draw", draw_graph)
 
 
-def big(name, value, unit):
-    return (
-        f"<span color='#9ca3af' size='small'>{name}</span>\n"
-        f"<span size='xx-large' weight='bold'>{value}</span> "
-        f"<span color='#9ca3af' size='small'>{unit}</span>"
-    )
+# The three pages. The first is the card above; buttons in the header open the others
+details_page = DetailsPage(logs, sites_problem)
+management_page = ManagementPage()
+
+pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+pages.set_homogeneous(False)  # lets the first page stay small
+pages.add_named(box, "card")
+pages.add_named(details_page, "details")
+pages.add_named(management_page, "management")
+card.add(pages)
+
+PAGE_SIZES = {"card": (320, 160), "details": (760, 720), "management": (560, 400)}
+
+def open_page(name):
+    pages.set_visible_child_name(name)
+    on_card = name == "card"
+    back_button.set_visible(not on_card)
+    details_button.set_visible(on_card)
+    management_button.set_visible(on_card)
+    card.resize(*PAGE_SIZES[name])
+
+def header_button(icon, tooltip, page):
+    button = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+    button.get_style_context().add_class("soft")
+    button.set_tooltip_text(tooltip)
+    button.get_accessible().set_name(tooltip)
+    button.connect("clicked", lambda button: open_page(page))
+    header.pack_start(button)
+    return button
+
+back_button = header_button("go-previous-symbolic", "Back", "card")
+details_button = header_button("list-add-symbolic", "More details", "details")
+management_button = header_button("preferences-system-symbolic", "Management", "management")
+
+def open_card(menu_item):
+    card.show_all()
+    open_page("card")
+    card.present()
 
 # 3. Give it a menu with a Quit button
 menu = Gtk.Menu()
 open_button = Gtk.MenuItem(label="Show details")
-open_button.connect("activate", lambda button: card.show_all())
+open_button.connect("activate", open_card)
 menu.append(open_button)
 quit_button = Gtk.MenuItem(label="Quit")
 quit_button.connect("activate", Gtk.main_quit)
@@ -131,23 +195,12 @@ item.set_menu(menu)
 
 # 4. Keep running
 def show(status, points):
-    if status.connection is Connection.UNREACHABLE:
-        color = "#f87171"  # red
-    elif status.connection is Connection.NO_INTERNET:
-        color = "#fbbf24"  # amber
-    else:
-        color = "#4ade80"  # green
-
-    text = status.connection.value
-    if status.reason:
-        text += f" ({status.reason})"
-    text = GLib.markup_escape_text(text)
-    status_label.set_markup(f"<b>STARLINK</b>\n<span color='{color}'>●</span> {text}")
+    status_label.set_markup("<b>STARLINK</b>\n" + connection_markup(status))
 
     if status.connection is Connection.UNREACHABLE:
         item.set_label(status.connection.value, "")
         row.set_opacity(0.3)
-        return False
+        return
 
     # The dish answered, so there are numbers to show
     download = f"{status.download_mbps:.1f}"
@@ -172,21 +225,32 @@ def show(status, points):
     else:
         peak_label.set_text("")
     graph.queue_draw()
+
+def fetch(log):
+    """Runs in the background, because a dish can take seconds to answer."""
+    reading = take_reading(log.site)
+    points = get_history() if log is main_log else []
+    GLib.idle_add(receive, log, reading, points)
+
+def receive(log, reading, points):
+    """Runs on the main thread, the only one allowed to touch the window."""
+    log.readings.append(reading)
+    if log is main_log:
+        if log.site.address != DEFAULT_ADDRESS:
+            # `starlink --history` only knows the default dish, so use our own log
+            points = [r.status.download_mbps or 0 for r in log.readings]
+        show(reading.status, points)
+    details_page.refresh(log)
     return False
 
-def fetch():
-    status = read_status()
-    points = get_history()
-    GLib.idle_add(show, status, points)
-
-fetcher = None  # the background thread doing the current check
+fetchers = {}  # the background thread checking each dish, by its place in the list
 
 def update():
-    global fetcher
-    # If the last check is still waiting on the dish, let it finish first
-    if fetcher is None or not fetcher.is_alive():
-        fetcher = threading.Thread(target=fetch, daemon=True)
-        fetcher.start()
+    for number, log in enumerate(logs):
+        # If a dish's last check is still waiting, let it finish first
+        if number not in fetchers or not fetchers[number].is_alive():
+            fetchers[number] = threading.Thread(target=fetch, args=(log,), daemon=True)
+            fetchers[number].start()
     return True
 
 update()

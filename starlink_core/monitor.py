@@ -42,13 +42,18 @@ class SiteLog:
         return self.latest.dish_id != self.site.dish_id
 
 
-def check_site(log: SiteLog) -> None:
-    """Take one reading from a site and add it to that site's log."""
-    if log.site.address == SIMULATED:
+def take_reading(site: Site) -> Reading:
+    """Ask one site for its status. This can take several seconds."""
+    if site.address == SIMULATED:
         status = simulated_status()
     else:
-        status = read_status(log.site.address)
-    log.readings.append(Reading(time.time(), status))
+        status = read_status(site.address)
+    return Reading(time.time(), status)
+
+
+def check_site(log: SiteLog) -> None:
+    """Take one reading from a site and add it to that site's log."""
+    log.readings.append(take_reading(log.site))
 
 
 def check_all(logs: list[SiteLog]) -> None:
@@ -68,6 +73,11 @@ def simulated_status() -> DishStatus:
         latency_ms=random.uniform(20, 60),
         uptime_s=3 * 86400,
         dish_id="simulated-dish",
+        obstructed_percent=2.5,
+        ping_drop_percent=random.uniform(0, 1),
+        ethernet_mbps=1000,
+        update_state="idle",
+        alerts=("made-up alert",),
     )
 
 

@@ -54,6 +54,27 @@ class ParseStatus(unittest.TestCase):
         self.assertEqual(status.connection, Connection.ONLINE)
         self.assertEqual(status.dish_id, "")
 
+    def test_extra_details(self):
+        status = parse_status(reply(
+            obstructionStats={"fractionObstructed": 0.25},
+            popPingDropRate=0.5,
+            ethSpeedMbps=1000,
+            softwareUpdateState="REBOOT_REQUIRED",
+            alerts={"thermalThrottle": True, "isHeating": False},
+        ))
+        self.assertEqual(status.obstructed_percent, 25)
+        self.assertEqual(status.ping_drop_percent, 50)
+        self.assertEqual(status.ethernet_mbps, 1000)
+        self.assertEqual(status.update_state, "reboot required")
+        self.assertEqual(status.alerts, ("thermal throttle",))
+
+    def test_missing_extra_details_dont_hide_a_healthy_dish(self):
+        status = parse_status(reply(obstructionStats=None, popPingDropRate="NaN", alerts=None))
+        self.assertEqual(status.connection, Connection.ONLINE)
+        self.assertIsNone(status.obstructed_percent)
+        self.assertIsNone(status.ping_drop_percent)
+        self.assertEqual(status.alerts, ())
+
 
 class ReadStatus(unittest.TestCase):
     """These replace the real grpcurl, so they pass without a dish."""
