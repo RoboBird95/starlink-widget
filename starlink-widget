@@ -12,17 +12,18 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("AyatanaAppIndicator3", "0.1")
 from gi.repository import Gtk, Gdk, GLib, AyatanaAppIndicator3 as TopBar
 GLib.set_prgname("starlink-widget")
-def get_stats():
-    result = subprocess.run(["starlink", "--json"], capture_output=True, text=True)
-    if result.returncode != 0:
-        return None
-    return json.loads(result.stdout)
 
 def get_history():
-    result = subprocess.run(["starlink", "--history"], capture_output=True, text=True)
-    if result.returncode != 0:
+    """Return the graph's points, or [] on any failure so the live stats still show."""
+    try:
+        result = subprocess.run(
+            ["starlink", "--history"], capture_output=True, text=True, timeout=10
+        )
+        if result.returncode != 0:
+            return []
+        return json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         return []
-    return json.loads(result.stdout)
 
 # 2. Make the top bar item
 item = TopBar.Indicator.new(
@@ -168,11 +169,13 @@ def show(status, points):
     history[:] = points
     if history:
         peak_label.set_text(f"Peak: {round(max(history), 1)} Mb/s")
+    else:
+        peak_label.set_text("")
     graph.queue_draw()
     return False
 
 def fetch():
-    status = read_status()          # was: stats = get_stats()
+    status = read_status()
     points = get_history()
     GLib.idle_add(show, status, points)
 

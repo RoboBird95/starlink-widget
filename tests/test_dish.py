@@ -75,7 +75,12 @@ class ReadStatus(unittest.TestCase):
             "no answer": {"return_value": self.finished(1)},
             "not json": {"return_value": self.finished(0, "hello")},
             "wrong json": {"return_value": self.finished(0, "{}")},
+            "null status": {"return_value": self.finished(0, '{"dishGetStatus": null}')},
+            "list status": {"return_value": self.finished(0, '{"dishGetStatus": []}')},
+            "text outage": {"return_value": self.finished(
+                0, json.dumps({"dishGetStatus": reply(outage="oops")}))},
             "no grpcurl": {"side_effect": FileNotFoundError},
+            "grpcurl not executable": {"side_effect": PermissionError},
             "too slow": {"side_effect": subprocess.TimeoutExpired("grpcurl", 10)},
         }
         for name, result in failures.items():
